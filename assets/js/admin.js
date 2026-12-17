@@ -100,7 +100,7 @@
 					return;
 				}
 				var qty   = parseInt( $form.find( '.edit-orders-add-qty' ).val(), 10 ) || 1;
-				var price = $.trim( $form.find( '.edit-orders-add-price' ).val() );
+				var price = String( $form.find( '.edit-orders-add-price' ).val() || '' ).trim();
 				var index = added++;
 				var $li   = $( '<li />' ).text( qty + ' x ' + $select.find( 'option:selected' ).text() + ( price ? ' @ ' + price : '' ) + ' ' );
 

@@ -14,6 +14,9 @@
  * Scenario 3: address moves to a zone without the order's shipping method > preview offers
  * the new options > the chosen one survives a second preview and is applied; changing the
  * address afterwards clears the options.
+ * Scenario 4: add a product with a price typed with spaces around it > the list and the
+ * submitted price are trimmed > a second add with no price uses the catalogue price > the
+ * preview accepts both (the price field's trim no longer uses jQuery.trim, removed in jQuery 4).
  *
  * @package Edit_Orders_For_WooCommerce
  */
@@ -118,7 +121,8 @@ function check( label, condition, detail ) {
 		await shipping.locator( '[name="shipping[postcode]"]' ).fill( 'T2P 1B3' );
 		await shipping.locator( 'select[name="shipping[state]"]' ).selectOption( 'AB' );
 		await page.click( '#edit-orders-preview' );
-		await page.waitForSelector( '.edit-orders-preview, .notice-error' );
+		// Only the panel's own result: other plugins' error notices on the page must not end the wait.
+		await page.waitForSelector( '#edit-orders-preview-panel .edit-orders-preview, #edit-orders-preview-panel .notice-error' );
 		const balanceText = ( await page.locator( '.edit-orders-balance' ).count() ) ? await page.textContent( '.edit-orders-balance' ) : await page.textContent( '#edit-orders-preview-panel' );
 		check( 'preview: customer pays $12.00 through a pay link', /12\.00/.test( balanceText ) && /pay link/.test( balanceText ), balanceText.trim() );
 		check( 'preview: HST $3.90 refunded once the balance is paid', /3\.90/.test( await page.textContent( '.edit-orders-refund' ) ) );
@@ -167,6 +171,39 @@ function check( label, condition, detail ) {
 		await moved.locator( '[name="shipping[city]"]' ).fill( 'Edmonton' );
 		await moved.locator( '[name="shipping[city]"]' ).dispatchEvent( 'change' );
 		check( 'changing the address clears the old options', await page.locator( '.edit-orders-rate-choice input' ).count() === 0 && await page.locator( '.edit-orders-rate-choice' ).isHidden() );
+
+		// ----------------------------------------------------------------
+		console.log( 'Scenario 4: add a product, with and without a price' );
+		await page.goto( `${ BASE }/wp-admin/admin.php?page=edit-orders-for-woocommerce-editor&order_id=${ createOrder( 1 ) }` );
+		// jQuery 4 (planned for WordPress 7.3) has no jQuery.trim; take it away so the editor is tested as it will run there.
+		await page.evaluate( () => {
+			delete window.jQuery.trim;
+		} );
+		const addProduct = async ( qty, price ) => {
+			await page.click( '.edit-orders-add .select2-selection' );
+			await page.fill( '.select2-search__field', 'T-Shirt' );
+			await page.waitForSelector( '.select2-results__option--highlighted' );
+			await page.keyboard.press( 'Enter' );
+			await page.fill( '.edit-orders-add-qty', String( qty ) );
+			await page.fill( '.edit-orders-add-price', price );
+			await page.click( '.edit-orders-add-button' );
+		};
+		await addProduct( 2, '  9.50 ' );
+		await addProduct( 1, '' );
+		const added = page.locator( '.edit-orders-added li' );
+		check( 'both products are listed', await added.count() === 2 );
+		const firstLine = await added.nth( 0 ).textContent();
+		check( 'the list shows the typed price trimmed', /^2 x .*T-Shirt.* @ 9\.50 /.test( firstLine ), firstLine );
+		check( 'the submitted price is trimmed', '9.50' === await added.nth( 0 ).locator( 'input[name$="[price]"]' ).inputValue() );
+		const secondLine = await added.nth( 1 ).textContent();
+		check( 'no price: the list shows none', ! /@/.test( secondLine ), secondLine );
+		check( 'no price: the submitted price is empty', '' === await added.nth( 1 ).locator( 'input[name$="[price]"]' ).inputValue() );
+		check( 'the price field is cleared after adding', '' === await page.inputValue( '.edit-orders-add-price' ) );
+		await page.click( '#edit-orders-preview' );
+		await page.waitForSelector( '.edit-orders-preview' );
+		const addPreview = await page.textContent( '.edit-orders-preview' );
+		check( 'preview: customer pays $44.07 (2 x $9.50 typed + 1 x $20.00 catalogue, plus 13% HST)', /44\.07/.test( addPreview ), addPreview.replace( /\s+/g, ' ' ).trim().slice( 0, 300 ) );
+		await page.screenshot( { path: path.join( SHOTS, '8-add-product.png' ), fullPage: true } );
 
 		check( 'no JavaScript errors from this plugin', errors.length === 0, errors.join( ' | ' ) );
 		if ( foreign.length ) {

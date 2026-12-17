@@ -763,6 +763,37 @@ $eo_check( 'the section prints as a status table WooCommerce copies into the rep
 $eo_check( 'the section shows no customer data', false === strpos( $eo_html, $eo_email ) && false === strpos( $eo_html, 'Zebulon' ) );
 
 // ===========================================================================
+// 1.4.4: an unexpected error is logged once even when it is reported again on its way up,
+// keyed by spl_object_id() (spl_object_hash() is deprecated in PHP 8.6).
+WP_CLI::log( 'Unexpected errors are logged once each' );
+$eo_reset();
+$eo_error_one = new RuntimeException( 'eo-m9 first failure' );
+$eo_error_two = new LogicException( 'eo-m9 second failure' );
+Edit_Orders_For_WooCommerce_Settlement_Executor::log_exception( 'applying a change', $eo_error_one, 41 );
+Edit_Orders_For_WooCommerce_Settlement_Executor::log_exception( 'finishing the change', $eo_error_one, 41 );
+Edit_Orders_For_WooCommerce_Settlement_Executor::log_exception( 'applying a change', $eo_error_two, 42 );
+$eo_unexpected  = array_values(
+	array_filter(
+		$GLOBALS['eo_m9_entries'],
+		static function ( $entry ) {
+			return false !== strpos( $entry['message'], 'eo-m9 ' );
+		}
+	)
+);
+$eo_first_count = count(
+	array_filter(
+		$eo_unexpected,
+		static function ( $entry ) {
+			return false !== strpos( $entry['message'], 'eo-m9 first failure' );
+		}
+	)
+);
+$eo_check( 'the same error reported twice is logged once', 1 === $eo_first_count, $eo_dump() );
+$eo_check( 'logged once, where it was first reported, as an error', isset( $eo_unexpected[0] ) && 'error' === $eo_unexpected[0]['level'] && false !== strpos( $eo_unexpected[0]['message'], 'while applying a change: eo-m9 first failure' ) && 'RuntimeException' === $eo_unexpected[0]['context']['type'], $eo_dump() );
+$eo_check( 'a different error is logged too', 2 === count( $eo_unexpected ) && false !== strpos( $eo_unexpected[1]['message'], 'eo-m9 second failure' ) && 42 === $eo_unexpected[1]['context']['order'], $eo_dump() );
+unset( $eo_error_one, $eo_error_two, $eo_unexpected, $eo_first_count );
+
+// ===========================================================================
 WP_CLI::log( 'Cleanup' );
 remove_filter( 'woocommerce_register_log_handlers', $eo_handlers );
 remove_filter( 'woocommerce_logging_class', $eo_logger );

@@ -280,7 +280,7 @@ class Edit_Orders_For_WooCommerce_Settlement_Executor {
 	 */
 	public static function log_exception( $where, $e, $order_id = 0 ) {
 		static $logged = array();
-		$id            = spl_object_hash( $e );
+		$id            = spl_object_id( $e );
 		if ( isset( $logged[ $id ] ) ) {
 			return;
 		}

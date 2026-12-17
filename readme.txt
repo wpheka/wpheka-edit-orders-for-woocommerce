@@ -2,9 +2,9 @@
 Contributors: wpheka, akshayaswaroop
 Tags: edit order, change order, cancel order, modify order, woocommerce
 Requires at least: 6.6
-Tested up to: 7.1.4
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -136,6 +136,11 @@ The plugin does not write names, emails, phone numbers or addresses to the log. 
 
 == Changelog ==
 
+= 1.4.4 - 2026-12-17 =
+* Fixed: ready for WordPress 7.2 and the jQuery 4 update planned for WordPress 7.3. Without this, "Add product" in the order editor would do nothing once WordPress ships jQuery 4.
+* Fixed: ready for PHP 8.6, which deprecates a function the error log used.
+* Tested with WordPress 7.2 and WooCommerce 11.3.2.
+
 = 1.4.3 - 2026-11-10 =
 * Changed: the plugin is now called WPHEKA Edit & Cancel Orders for WooCommerce. The description now covers cancelling paid orders, with new FAQ answers and screenshot captions. No change to how the plugin works.
 
@@ -198,6 +203,9 @@ The plugin does not write names, emails, phone numbers or addresses to the log. 
 * First release.
 
 == Upgrade Notice ==
+
+= 1.4.4 =
+Ready for WordPress 7.2, jQuery 4 and PHP 8.6.
 
 = 1.4.3 =
 New name and description only. No change to how the plugin works.
